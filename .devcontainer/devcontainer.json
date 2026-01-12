@@ -1,0 +1,22 @@
+{
+  "name": "Invoice-2026 Backend",
+  "dockerComposeFile": [
+    "../docker-compose.dev.yml"
+  ],
+  "service": "vscode_backend",
+  "workspaceFolder": "/home/dev",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-vscode.vscode-typescript-next"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+      }
+    }
+  },
+  "forwardPorts": [3000, 3306]
+}
