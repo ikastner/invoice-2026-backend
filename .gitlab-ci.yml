@@ -210,8 +210,11 @@ migrate-job:
       echo "=== Debug variables DB ==="
       echo "DB_ADMIN_USER: '$DB_ADMIN_USER'"
       echo "DB_PASSWORD: [masqué - longueur: ${#DB_PASSWORD}]"
-      echo "DB_DATABASE: '$DB_DATABASE'"
+      # Nettoyer DB_DATABASE des sauts de ligne
+      DB_DATABASE_CLEAN=$(echo "$DB_DATABASE" | tr -d '\n\r')
+      echo "DB_DATABASE: '$DB_DATABASE_CLEAN'"
       echo "DB_HOST: '$DB_HOST'"
+      echo "LATEST_TAG: '$LATEST_TAG'"
       if [ -z "$DB_ADMIN_USER" ]; then
         echo "ERROR: DB_ADMIN_USER is not set or empty!"
         exit 1
@@ -220,12 +223,34 @@ migrate-job:
         echo "ERROR: DB_PASSWORD is not set or empty!"
         exit 1
       fi
-      if [ -z "$DB_DATABASE" ]; then
+      if [ -z "$DB_DATABASE_CLEAN" ]; then
         echo "ERROR: DB_DATABASE is not set or empty!"
+        exit 1
+      fi
+      if [ -z "$LATEST_TAG" ]; then
+        echo "ERROR: LATEST_TAG is not set or empty!"
         exit 1
       fi
     # Même correction ici
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY} && docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE ${LATEST_TAG} npm run migration:prod"
+    # Exporter toutes les variables dans la commande SSH
+    - |
+      ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} \
+        "export CI_REGISTRY_USER='${CI_REGISTRY_USER}' && \
+         export CI_REGISTRY_PASSWORD='${CI_REGISTRY_PASSWORD}' && \
+         export CI_REGISTRY='${CI_REGISTRY}' && \
+         export DB_NETWORK='${DB_NETWORK}' && \
+         export DB_HOST='${DB_HOST}' && \
+         export DB_ADMIN_USER='${DB_ADMIN_USER}' && \
+         export DB_PASSWORD='${DB_PASSWORD}' && \
+         export DB_DATABASE='${DB_DATABASE_CLEAN}' && \
+         export LATEST_TAG='${LATEST_TAG}' && \
+         docker login -u \${CI_REGISTRY_USER} -p \${CI_REGISTRY_PASSWORD} \${CI_REGISTRY} && \
+         docker run --rm --pull=always --network \${DB_NETWORK} \
+           -e DB_HOST=\${DB_HOST} \
+           -e DB_ADMIN_USER=\${DB_ADMIN_USER} \
+           -e DB_PASSWORD=\${DB_PASSWORD} \
+           -e DB_DATABASE=\${DB_DATABASE} \
+           \${LATEST_TAG} npm run migration:prod"
