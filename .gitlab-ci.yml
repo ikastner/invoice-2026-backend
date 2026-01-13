@@ -152,7 +152,7 @@ deploy-job:
     VPS_USER: myinvoice
     VPS_IP: ${VPS_IP}
   script:    
-    - chmod og= $SSH_PRIVATE_KEY
+    - chmod 600 $SSH_PRIVATE_KEY
     - apk update && apk add openssh-client
     - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
 
@@ -175,6 +175,6 @@ migrate-job:
     DB_NETWORK: api-network
     LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
   script:    
-    - chmod og= $SSH_PRIVATE_KEY
+    - chmod 600 $SSH_PRIVATE_KEY
     - apk update && apk add openssh-client
     - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
