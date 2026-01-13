@@ -149,13 +149,19 @@ deploy-job:
       when: manual
   image: alpine:latest
   variables:
-    VPS_USER: myinvoice
+    VPS_USER: ${VPS_USER}
     VPS_IP: ${VPS_IP}
   script:
     - apk update && apk add openssh-client
-    - ls -la $SSH_PRIVATE_KEY
-    - chmod 0600 "$SSH_PRIVATE_KEY"
-    - ssh -i "$SSH_PRIVATE_KEY" -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
+    # 1. Créer le dossier .ssh
+    - mkdir -p ~/.ssh
+    # 2. Écrire le contenu de la variable dans un fichier (id_rsa)
+    # Note: on utilise tr -d '\r' pour éviter les problèmes de formatage Windows/Linux
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    # 3. Changer les permissions DU FICHIER
+    - chmod 600 ~/.ssh/id_rsa
+    # 4. Utiliser ce fichier pour la connexion
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
 
 # ===============================================
 # JOB DE MIGRATION (BASE DE DONNÉES)
@@ -170,13 +176,15 @@ migrate-job:
       when: manual
   image: alpine:latest
   variables:
-    VPS_USER: myinvoice
+    VPS_USER: ${VPS_USER}
     VPS_IP: ${VPS_IP}
     DB_HOST: dbms
     DB_NETWORK: api-network
     LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
   script:
     - apk update && apk add openssh-client
-    - ls -la $SSH_PRIVATE_KEY
-    - chmod 0600 "$SSH_PRIVATE_KEY"
-    - ssh -i "$SSH_PRIVATE_KEY" -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
+    # Même correction ici
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
