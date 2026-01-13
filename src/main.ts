@@ -1,14 +1,30 @@
 import { NestFactory } from '@nestjs/core';
+import { ValidationPipe, ConsoleLogger } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { ValidationPipe } from '@nestjs/common';
+import { requestLogMiddleware } from './utils/requestLog.middleware';
+import helmet from 'helmet';
+import cookieParser = require('cookie-parser');
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  
+  const app = await NestFactory.create(AppModule, {
+    logger: process.env.NODE_ENV === 'production' 
+      ? ['error', 'warn', 'log'] 
+      : ['error', 'warn', 'log', 'debug', 'verbose'],
+  });
+
+  // Request logging
+  app.use(requestLogMiddleware());
+
+  // Cookie parser for CSRF protection
+  app.use(cookieParser());
+
+  // Security headers with Helmet
+  app.use(helmet());
+
   // Enable CORS for frontend communication
   app.enableCors({
-    origin: 'http://localhost:4200',
+    origin: process.env.FRONTEND_URL || 'http://localhost:4200',
     credentials: true,
   });
 
@@ -29,7 +45,14 @@ async function bootstrap() {
     .setTitle('Invoice-2026 API')
     .setDescription('API pour Invoice-2026 - SaaS B2B de facturation électronique conforme Factur-X')
     .setVersion('1.0')
-    .addTag('auth', 'Authentification et gestion des utilisateurs')
+    .addTag('auth', 'Authentification')
+    .addTag('accounts', 'Gestion des comptes')
+    .addTag('users', 'Gestion des utilisateurs')
+    .addTag('companies', 'Gestion des entreprises')
+    .addTag('clients', 'Gestion des clients')
+    .addTag('articles', 'Gestion des articles')
+    .addTag('invoices', 'Gestion des factures')
+    .addTag('ereporting', 'E-reporting')
     .addBearerAuth(
       {
         type: 'http',

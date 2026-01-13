@@ -1,0 +1,48 @@
+services:
+  dbms:
+    image: mariadb:11
+    restart: always
+    # variables d'environnement à créer dans le container
+    environment:
+      - MYSQL_ALLOW_EMPTY_PASSWORD=false
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+    # options de lancement (encodage)
+    command: [
+      "--character-set-server=utf8mb4",
+      "--collation-server=utf8mb4_unicode_ci",
+    ]
+    volumes:
+      # stocker les données sur le volume cryptée : /mnt/encrypteddata/data
+      - /mnt/encrypteddata/data:/var/lib/mysql
+    networks:
+      # Ce service existera sur le réseau virtuel suivant
+      - api-network
+    ports:
+      - "127.0.0.1:7104:3306"
+
+  api:
+    image: ${CI_REGISTRY_IMAGE}/api-prod:latest
+    container_name: invoice-2026-api
+    restart: always
+    ports:
+      - "127.0.0.1:5151:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DB_HOST=dbms
+      - DB_PORT=3306
+      - DB_USERNAME=apiprod
+      - DB_DATABASE=invoice_db
+      - DB_PASSWORD=${MARIADB_APIPROD_PASSWORD}
+      - DB_ADMIN_USER=root
+      - JWT_SECRET=4555535764a11dfdea0a349859ed0cb88ec4f219af0a84117539610a45320c79fb41d7f489467c3cba8f1c9ff2acea0b8146d6760df6c65c4ea78c43f7e23d5b
+      - JWT_REFRESH_SECRET=daaabfd22437f17b7f45dd7422728b7d5dbed407e09f8e779b2cb205bef498d0ffc3f95b984aa6b56401829cb8f99091446072e66bb239d2fef0d267ecd06ca0
+    networks:
+      - api-network
+    depends_on:
+      - dbms
+
+networks:
+  api-network:
+    driver: bridge
+    name: api-network
