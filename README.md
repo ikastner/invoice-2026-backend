@@ -122,6 +122,16 @@ La base de données MariaDB est disponible dans le Dev Container :
 mysql -h localhost -P 3309 -u dev -pdevpassword invoice_dev
 ```
 
+## CI/CD
+
+Le projet utilise GitLab CI/CD pour les tests automatiques et le déploiement.
+
+- **Tests** : S'exécutent automatiquement sur chaque push/MR
+- **Build Docker** : Se déclenche sur les tags
+- **Déploiement** : Manuel sur le VPS après validation
+
+Voir `HOW_TO_RUN_PIPELINE.md` pour plus de détails.
+
 ## Documentation
 
 Voir `docs/04_ARCHITECTURE.md` pour l'architecture complète du projet.
