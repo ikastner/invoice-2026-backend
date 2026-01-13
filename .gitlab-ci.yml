@@ -210,6 +210,23 @@ migrate-job:
       fi
       echo "VPS_USER: $VPS_USER"
       echo "VPS_IP: $VPS_IP"
+      echo "=== Debug variables DB ==="
+      echo "DB_ADMIN_USER: '$DB_ADMIN_USER'"
+      echo "DB_PASSWORD: [masqué - longueur: ${#DB_PASSWORD}]"
+      echo "DB_DATABASE: '$DB_DATABASE'"
+      echo "DB_HOST: '$DB_HOST'"
+      if [ -z "$DB_ADMIN_USER" ]; then
+        echo "ERROR: DB_ADMIN_USER is not set or empty!"
+        exit 1
+      fi
+      if [ -z "$DB_PASSWORD" ]; then
+        echo "ERROR: DB_PASSWORD is not set or empty!"
+        exit 1
+      fi
+      if [ -z "$DB_DATABASE" ]; then
+        echo "ERROR: DB_DATABASE is not set or empty!"
+        exit 1
+      fi
     # Même correction ici
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
