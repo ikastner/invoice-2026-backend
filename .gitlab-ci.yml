@@ -173,7 +173,7 @@ deploy-job:
     # 3. Changer les permissions DU FICHIER
     - chmod 600 ~/.ssh/id_rsa
     # 4. Utiliser ce fichier pour la connexion
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "cd ~/app && export CI_REGISTRY_IMAGE=${CI_REGISTRY_IMAGE} && docker compose pull api && docker compose up --force-recreate api -d"
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "cd ~/app && docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY} && docker compose pull api && docker compose up --force-recreate api -d"
 
 # ===============================================
 # JOB DE MIGRATION (BASE DE DONNÉES)
@@ -211,4 +211,4 @@ migrate-job:
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE ${LATEST_TAG} npm run migrate:prod"
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY} && docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE ${LATEST_TAG} npm run migrate:prod"
