@@ -153,8 +153,9 @@ deploy-job:
     VPS_IP: ${VPS_IP}
   script:
     - apk update && apk add openssh-client
-    - chmod 600 $SSH_PRIVATE_KEY
-    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
+    - ls -la $SSH_PRIVATE_KEY
+    - chmod 0600 "$SSH_PRIVATE_KEY"
+    - ssh -i "$SSH_PRIVATE_KEY" -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
 
 # ===============================================
 # JOB DE MIGRATION (BASE DE DONNÉES)
@@ -176,5 +177,6 @@ migrate-job:
     LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
   script:
     - apk update && apk add openssh-client
-    - chmod 600 $SSH_PRIVATE_KEY
-    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
+    - ls -la $SSH_PRIVATE_KEY
+    - chmod 0600 "$SSH_PRIVATE_KEY"
+    - ssh -i "$SSH_PRIVATE_KEY" -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
