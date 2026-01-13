@@ -153,6 +153,18 @@ deploy-job:
     VPS_IP: ${VPS_IP}
   script:
     - apk update && apk add openssh-client
+    # Vérifier que les variables sont définies
+    - |
+      if [ -z "$VPS_USER" ]; then
+        echo "ERROR: VPS_USER is not set!"
+        exit 1
+      fi
+      if [ -z "$VPS_IP" ]; then
+        echo "ERROR: VPS_IP is not set!"
+        exit 1
+      fi
+      echo "VPS_USER: $VPS_USER"
+      echo "VPS_IP: $VPS_IP"
     # 1. Créer le dossier .ssh
     - mkdir -p ~/.ssh
     # 2. Écrire le contenu de la variable dans un fichier (id_rsa)
@@ -161,7 +173,7 @@ deploy-job:
     # 3. Changer les permissions DU FICHIER
     - chmod 600 ~/.ssh/id_rsa
     # 4. Utiliser ce fichier pour la connexion
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
 
 # ===============================================
 # JOB DE MIGRATION (BASE DE DONNÉES)
@@ -183,8 +195,20 @@ migrate-job:
     LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
   script:
     - apk update && apk add openssh-client
+    # Vérifier que les variables sont définies
+    - |
+      if [ -z "$VPS_USER" ]; then
+        echo "ERROR: VPS_USER is not set!"
+        exit 1
+      fi
+      if [ -z "$VPS_IP" ]; then
+        echo "ERROR: VPS_IP is not set!"
+        exit 1
+      fi
+      echo "VPS_USER: $VPS_USER"
+      echo "VPS_IP: $VPS_IP"
     # Même correction ici
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
