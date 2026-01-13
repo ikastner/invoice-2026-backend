@@ -129,6 +129,7 @@ Le projet utilise GitLab CI/CD pour les tests automatiques et le déploiement.
 - **Tests** : S'exécutent automatiquement sur chaque push/MR
 - **Build Docker** : Se déclenche sur les tags
 - **Déploiement** : Manuel sur le VPS après validation
+- **Workflow GitFlow** : Features → develop → main → tag (production)
 
 Voir `HOW_TO_RUN_PIPELINE.md` pour plus de détails.
 
