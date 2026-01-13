@@ -12,6 +12,7 @@ import { Account } from '../src/entities/account.entity';
 import { Client } from '../src/entities/client.entity';
 import { Company, CompanyStatus } from '../src/entities/company.entity';
 import { User, UserRole } from '../src/entities/user.entity';
+import { FacturXService } from '../src/factur-x/factur-x.service';
 
 describe('InvoicesController (e2e)', () => {
   let app: INestApplication;
@@ -27,9 +28,17 @@ describe('InvoicesController (e2e)', () => {
   let testClient: Client;
 
   beforeAll(async () => {
+    // Mock FacturXService pour éviter les problèmes avec Puppeteer dans CI
+    const mockFacturXService = {
+      generateFacturXPDF: jest.fn().mockResolvedValue('/path/to/mock.pdf'),
+    };
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(FacturXService)
+      .useValue(mockFacturXService)
+      .compile();
 
     app = moduleFixture.createNestApplication();
 
