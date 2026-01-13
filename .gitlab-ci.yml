@@ -1,0 +1,180 @@
+# ===============================================
+# PIPELINE CI/CD - Invoice-2026 Backend
+# ===============================================
+
+stages:  
+  - test
+  - e2e
+  - build
+  - deploy
+
+# ===============================================
+# JOBS DE TEST
+# ===============================================
+
+# Tests unitaires (sans base de données)
+unit-testing-job:      
+  stage: test
+  image: node:24
+  tags:
+    - general
+  rules:
+    # Exécuter sur les branches principales
+    - if: $CI_COMMIT_BRANCH =~ /^(master|main|develop|production)$/
+    # Exécuter sur les merge requests
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # Exécuter sur les branches feature/* mais seulement si ce n'est pas un merge request
+    - if: $CI_COMMIT_BRANCH =~ /^feature\/.*$/ && $CI_PIPELINE_SOURCE != "merge_request_event"
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+  coverage: '/Statements\s*: \d+\.\d+/'
+  script:
+    - npm ci
+    - npm run test:cov
+
+# Tests d'intégration (avec MariaDB)
+integration-testing-job:      
+  stage: test
+  image: node:24
+  tags:
+    - general
+  rules:
+    # Exécuter sur les branches principales
+    - if: $CI_COMMIT_BRANCH =~ /^(master|main|develop|production)$/
+    # Exécuter sur les merge requests
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # Exécuter sur les branches feature/* mais seulement si ce n'est pas un merge request
+    - if: $CI_COMMIT_BRANCH =~ /^feature\/.*$/ && $CI_PIPELINE_SOURCE != "merge_request_event"
+  variables:
+    MYSQL_ALLOW_EMPTY_PASSWORD: "false"
+    MYSQL_ROOT_PASSWORD: "rootpassword"
+    MYSQL_DATABASE: "invoice_db_test"
+    DB_HOST: "dbms"
+    DB_PORT: "3306"
+    DB_USERNAME: "api-test"
+    DB_PASSWORD: "testpassword"
+    DB_DATABASE: "invoice_db_test"
+    NODE_ENV: "test"
+  services:
+    - name: mariadb:11
+      alias: dbms
+      command:
+        - "--character-set-server=utf8mb4"
+        - "--collation-server=utf8mb4_unicode_ci"
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+  coverage: '/Statements\s*: \d+\.\d+/'
+  script:
+    - sleep 5
+    - npm ci
+    - npm run test:integration:cov
+
+# Tests e2e (end-to-end avec MariaDB)
+e2e-testing-job:      
+  stage: e2e
+  image: node:24
+  tags:
+    - general
+  rules:
+    # Exécuter sur les branches principales
+    - if: $CI_COMMIT_BRANCH =~ /^(master|main|develop|production)$/
+    # Exécuter sur les merge requests
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # Exécuter sur les branches feature/* mais seulement si ce n'est pas un merge request
+    - if: $CI_COMMIT_BRANCH =~ /^feature\/.*$/ && $CI_PIPELINE_SOURCE != "merge_request_event"
+  variables:
+    MYSQL_ALLOW_EMPTY_PASSWORD: "false"
+    MYSQL_ROOT_PASSWORD: "rootpassword"
+    MYSQL_DATABASE: "invoice_db_test"
+    DB_HOST: "dbms"
+    DB_PORT: "3306"
+    DB_USERNAME: "api-test"
+    DB_PASSWORD: "testpassword"
+    DB_DATABASE: "invoice_db_test"
+    NODE_ENV: "test"
+  services:
+    - name: mariadb:11
+      alias: dbms
+      command:
+        - "--character-set-server=utf8mb4"
+        - "--collation-server=utf8mb4_unicode_ci"
+  script:
+    - sleep 5
+    - npm ci
+    - npm run test:e2e
+
+# ===============================================
+# JOB DE BUILD (CRÉATION ET PUSH DE L'IMAGE DOCKER)
+# ===============================================
+build-job:
+  stage: build
+  tags:
+    - general
+  rules:
+    - if: $CI_COMMIT_TAG
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    IMAGE_TAG: $CI_REGISTRY_IMAGE/api-$CI_COMMIT_REF_NAME:$CI_COMMIT_SHORT_SHA
+    VERSIONED_TAG: $CI_REGISTRY_IMAGE/api-prod:$CI_COMMIT_TAG
+    LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build --pull -t $IMAGE_TAG -f Dockerfile .
+    - echo "Push image with versioned tag - $VERSIONED_TAG"
+    - docker tag $IMAGE_TAG $VERSIONED_TAG     
+    - docker push $VERSIONED_TAG              
+    - echo "Push image with latest tag - $LATEST_TAG"
+    - docker tag $IMAGE_TAG $LATEST_TAG     
+    - docker push $LATEST_TAG              
+    - echo "Done."
+
+# ===============================================
+# JOB DE DÉPLOIEMENT (CD SUR LE VPS)
+# ===============================================
+deploy-job:
+  stage: deploy
+  tags:
+    - general
+  rules:
+    - if: $CI_COMMIT_TAG 
+      when: manual
+  image: alpine:latest
+  variables:
+    VPS_USER: myinvoice
+    VPS_IP: ${VPS_IP}
+  script:    
+    - chmod og= $SSH_PRIVATE_KEY
+    - apk update && apk add openssh-client
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"
+
+# ===============================================
+# JOB DE MIGRATION (BASE DE DONNÉES)
+# ===============================================
+migrate-job:
+  stage: deploy
+  tags:
+    - general
+  rules:
+    # Only if we create a tag
+    - if: $CI_COMMIT_TAG 
+      when: manual
+  image: alpine:latest
+  variables:
+    VPS_USER: myinvoice
+    VPS_IP: ${VPS_IP}
+    DB_HOST: dbms
+    DB_NETWORK: api-network
+    LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
+  script:    
+    - chmod og= $SSH_PRIVATE_KEY
+    - apk update && apk add openssh-client
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "docker run --rm --pull=always --network $DB_NETWORK -e DB_HOST=$DB_HOST -e DB_ADMIN_USER=$DB_ADMIN_USER -e DB_PASSWORD=$DB_PASSWORD -e DB_DATABASE=$DB_DATABASE $LATEST_TAG npm run migrate:prod"
