@@ -10,6 +10,39 @@ services:
     environment:
       - NODE_ENV=development
 
+  api:
+    image: node:24-bookworm
+    container_name: invoice-2026-api-dev
+    working_dir: /app
+    volumes:
+      - ./:/app:cached
+      - /app/node_modules  # Volume anonyme pour éviter les conflits avec node_modules local
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - DB_HOST=dbms
+      - DB_PORT=3306
+      - DB_USERNAME=dev
+      - DB_PASSWORD=devpassword
+      - DB_DATABASE=invoice_dev
+      - JWT_SECRET=dev-secret-key-change-in-production
+      - JWT_REFRESH_SECRET=dev-refresh-secret-key-change-in-production
+    command: sh -c "if [ ! -d node_modules ]; then npm install; fi && npm run start:dev"
+    networks:
+      - dev-network
+    depends_on:
+      - dbms
+    labels:
+      - "logging=true"
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "500m"
+    restart: unless-stopped
+
   dbms:
     image: mariadb:11
     restart: always
@@ -27,6 +60,13 @@ services:
       - ./.raw-data:/var/lib/mysql
     networks:
       - dev-network
+    labels:
+      - "logging=true"
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "500m"
 
 networks:
   dev-network:

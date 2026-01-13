@@ -7,6 +7,7 @@ import { Invoice } from './entities/invoice.entity';
 import { InvoiceLine } from './entities/invoice-line.entity';
 import { InvoiceSequence } from './entities/invoice-sequence.entity';
 import { EReportingLog } from './entities/ereporting-log.entity';
+import { Test } from './entities/test.entity';
 
 export const APP_ENTITIES = [
   Account,
@@ -18,4 +19,5 @@ export const APP_ENTITIES = [
   InvoiceLine,
   InvoiceSequence,
   EReportingLog,
+  Test
 ];

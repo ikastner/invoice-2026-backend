@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  # Grafana - Interface web pour visualiser les logs
+  grafana:
+    image: grafana/grafana:latest
+    container_name: invoice-grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"  # Port 3001 pour éviter les conflits avec l'API sur 3000
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin  # À changer lors de la première connexion
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-storage:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning  # Configuration automatique (optionnel)
+    networks:
+      - grafana-network
+    depends_on:
+      - loki
+
+  # Loki - Stockage des logs
+  loki:
+    image: grafana/loki:latest
+    container_name: invoice-loki
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki-storage:/loki
+    networks:
+      - grafana-network
+
+  # Promtail - Collecteur de logs Docker
+  promtail:
+    image: grafana/promtail:latest
+    container_name: invoice-promtail
+    restart: unless-stopped
+    volumes:
+      - ./promtail/config.yml:/etc/promtail/config.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - grafana-network
+    depends_on:
+      - loki
+
+volumes:
+  grafana-storage:
+    driver: local
+  loki-storage:
+    driver: local
+
+networks:
+  grafana-network:
+    driver: bridge
+    name: grafana-network

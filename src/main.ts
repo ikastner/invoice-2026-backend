@@ -7,10 +7,10 @@ import helmet from 'helmet';
 import cookieParser = require('cookie-parser');
 
 async function bootstrap() {
+  const logger = new ConsoleLogger('MyInvoice');
+  
   const app = await NestFactory.create(AppModule, {
-    logger: process.env.NODE_ENV === 'production' 
-      ? ['error', 'warn', 'log'] 
-      : ['error', 'warn', 'log', 'debug', 'verbose'],
+    logger: logger,
   });
 
   // Request logging

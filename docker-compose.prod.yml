@@ -19,6 +19,13 @@ services:
       - api-network
     ports:
       - "127.0.0.1:7104:3306"
+    labels:
+      - "logging=true"
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "500m"
 
   api:
     image: ${CI_REGISTRY_IMAGE}/api-prod:latest
@@ -41,6 +48,13 @@ services:
       - api-network
     depends_on:
       - dbms
+    labels:
+      - "logging=true"
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "5"
+        max-size: "500m"
 
 networks:
   api-network:
