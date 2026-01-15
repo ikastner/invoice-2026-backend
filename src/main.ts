@@ -24,7 +24,20 @@ async function bootstrap() {
 
   // Enable CORS for frontend communication
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:4200',
+    origin: (origin, callback) => {
+      const allowedOrigins = [
+        'http://localhost:4200', // Dev
+        'https://groupe05.glassworks-playground.fr', // Production
+        process.env.FRONTEND_URL,
+      ].filter(Boolean); // Remove undefined values
+      
+      // Allow requests with no origin (like mobile apps or curl requests)
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
     credentials: true,
   });
 
