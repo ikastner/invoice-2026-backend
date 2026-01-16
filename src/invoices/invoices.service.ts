@@ -802,11 +802,27 @@ export class InvoicesService {
           }
         }
 
-        sequence = sequenceRepo.create({
-          accountId: invoice.accountId,
-          year,
-          currentNumber: startNumber,
-        });
+        try {
+          sequence = sequenceRepo.create({
+            accountId: invoice.accountId,
+            year,
+            currentNumber: startNumber,
+          });
+          sequence = await sequenceRepo.save(sequence);
+        } catch (error) {
+          // Si la séquence a été créée entre-temps par une autre transaction (race condition)
+          // Récupérer la séquence existante
+          if (error.code === 'ER_DUP_ENTRY' || error.code === '23505') {
+            sequence = await sequenceRepo.findOne({
+              where: { accountId: invoice.accountId, year },
+            });
+            if (!sequence) {
+              throw new Error('Failed to create or retrieve invoice sequence');
+            }
+          } else {
+            throw error;
+          }
+        }
       }
 
       // Incrémenter le numéro (garantit l'unicité et la séquence sans trou)
