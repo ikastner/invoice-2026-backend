@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Facture {{invoiceNumber}}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    
+    :root {
+      --primary: #000000;
+      --secondary: #64748b;
+      --border: #f1f5f9;
+      --accent: #2563eb;
+      --bg-soft: #f8fafc;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      font-size: 10pt;
+      color: #0f172a;
+      line-height: 1.5;
+      background: #f1f1f1;
+      padding: 20px;
+    }
+    
+    .invoice-container {
+      max-width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 50px 60px;
+      background: #fff;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+      position: relative;
+    }
+    
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 60px;
+    }
+    
+    .company-logo {
+      max-width: 150px;
+      max-height: 60px;
+      margin-bottom: 15px;
+      filter: grayscale(100%);
+    }
+    
+    .company-name {
+      font-size: 16pt;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    
+    .company-details {
+      font-size: 8.5pt;
+      color: var(--secondary);
+      line-height: 1.6;
+    }
+    
+    .invoice-info-block {
+      text-align: right;
+    }
+    
+    .invoice-label {
+      font-size: 24pt;
+      font-weight: 300;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 20px;
+      color: var(--primary);
+    }
+    
+    .meta-grid {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 8px 24px;
+      font-size: 9pt;
+    }
+    
+    .meta-label {
+      color: var(--secondary);
+      text-transform: uppercase;
+      font-size: 7pt;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    
+    .meta-value {
+      font-weight: 500;
+    }
+    
+    /* Parties */
+    .parties-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      margin-bottom: 50px;
+    }
+    
+    .section-title {
+      font-size: 7pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--secondary);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 15px;
+    }
+    
+    .party-name {
+      font-size: 12pt;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    
+    .party-details {
+      font-size: 9pt;
+      color: var(--secondary);
+      line-height: 1.6;
+    }
+    
+    /* Table */
+    .invoice-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 40px;
+    }
+    
+    .invoice-table th {
+      text-align: left;
+      font-size: 7pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--secondary);
+      padding: 12px 0;
+      border-bottom: 2px solid var(--primary);
+    }
+    
+    .invoice-table td {
+      padding: 18px 0;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    
+    .line-label {
+      font-weight: 600;
+      font-size: 10pt;
+      margin-bottom: 4px;
+    }
+    
+    .line-description {
+      font-size: 8.5pt;
+      color: var(--secondary);
+    }
+    
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+    
+    /* Totals */
+    .summary-section {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+    
+    .totals-wrapper {
+      width: 280px;
+    }
+    
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 9.5pt;
+    }
+    
+    .total-row.grand-total {
+      margin-top: 10px;
+      padding: 15px 0;
+      border-top: 2px solid var(--primary);
+      font-size: 14pt;
+      font-weight: 700;
+    }
+    
+    .total-label {
+      color: var(--secondary);
+    }
+    
+    .grand-total .total-label {
+      color: var(--primary);
+    }
+    
+    /* Payment & Notes */
+    .info-footer {
+      margin-top: 60px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+    }
+    
+    .info-block h4 {
+      font-size: 8pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    
+    .info-block p {
+      font-size: 8.5pt;
+      color: var(--secondary);
+      line-height: 1.6;
+    }
+
+    .bank-details {
+      background: var(--bg-soft);
+      padding: 15px;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 8.5pt;
+    }
+    
+    .footer {
+      position: absolute;
+      bottom: 40px;
+      left: 60px;
+      right: 60px;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+      font-size: 7.5pt;
+      color: #94a3b8;
+    }
+
+    @media print {
+      body { background: none; padding: 0; }
+      .invoice-container { box-shadow: none; margin: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="invoice-container" id="invoice">
+    <!-- Header -->
+    <div class="header">
+      <div>
+        {{#if companyLogo}}
+        <img src="{{companyLogo}}" alt="Logo" class="company-logo">
+        {{/if}}
+        <div class="company-name">{{companyName}}</div>
+        <div class="company-details">
+          {{companyAddress}}<br>
+          {{companyPostalCode}} {{companyCity}}<br>
+          {{#if companyPhone}}Tél: {{companyPhone}}<br>{{/if}}
+          {{#if companyEmail}}{{companyEmail}}<br>{{/if}}
+          SIRET {{companySiret}}{{#if companyVatNumber}} | TVA {{companyVatNumber}}{{/if}}
+        </div>
+      </div>
+      
+      <div class="invoice-info-block">
+        <div class="invoice-label">Facture</div>
+        <div class="meta-grid">
+          <div class="meta-label">Référence</div>
+          <div class="meta-value">{{invoiceNumber}}</div>
+          <div class="meta-label">Date</div>
+          <div class="meta-value">{{issueDate}}</div>
+          <div class="meta-label">Échéance</div>
+          <div class="meta-value">{{dueDate}}</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Parties -->
+    <div class="parties-section">
+      <div>
+        <div class="section-title">Facturer à</div>
+        <div class="party-name">{{clientName}}</div>
+        <div class="party-details">
+          {{clientAddress}}<br>
+          {{clientPostalCode}} {{clientCity}}<br>
+          {{clientCountry}}
+          {{#if clientSiret}}<br>SIRET: {{clientSiret}}{{/if}}
+        </div>
+      </div>
+      
+      <div>
+        {{#if contactName}}
+        <div class="section-title">Contact</div>
+        <div class="party-name">{{contactName}}</div>
+        <div class="party-details">
+          {{#if contactEmail}}{{contactEmail}}<br>{{/if}}
+          {{#if contactPhone}}{{contactPhone}}{{/if}}
+        </div>
+        {{/if}}
+      </div>
+    </div>
+    
+    {{#if invoiceTitle}}
+    <h2 style="font-size: 13pt; font-weight: 600; margin-bottom: 25px;">{{invoiceTitle}}</h2>
+    {{/if}}
+    
+    <!-- Lines -->
+    <table class="invoice-table">
+      <thead>
+        <tr>
+          <th style="width: 50%;">Description</th>
+          <th class="text-center">Qté</th>
+          <th class="text-right">Unité HT</th>
+          <th class="text-right">TVA</th>
+          <th class="text-right">Total TTC</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each lines}}
+        <tr>
+          <td>
+            <div class="line-label">{{this.label}}</div>
+            {{#if this.description}}
+            <div class="line-description">{{this.description}}</div>
+            {{/if}}
+          </td>
+          <td class="text-center">{{this.quantity}}</td>
+          <td class="text-right">{{this.unitPriceHT}} €</td>
+          <td class="text-right">{{this.vatRate}}%</td>
+          <td class="text-right"><strong>{{this.amountTTC}} €</strong></td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    
+    <!-- Totals -->
+    <div class="summary-section">
+      <div class="totals-wrapper">
+        <div class="total-row">
+          <span class="total-label">Total Hors Taxes</span>
+          <span>{{totalHT}} €</span>
+        </div>
+        <div class="total-row">
+          <span class="total-label">Total TVA</span>
+          <span>{{totalTVA}} €</span>
+        </div>
+        <div class="total-row grand-total">
+          <span class="total-label">Total TTC</span>
+          <span>{{totalTTC}} €</span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Footer Details -->
+    <div class="info-footer">
+      <div class="info-block">
+        {{#if showPaymentInfo}}
+        <h4>Paiement</h4>
+        <div class="bank-details">
+          {{#if bankName}}Banque: {{bankName}}<br>{{/if}}
+          {{#if iban}}IBAN: {{iban}}<br>{{/if}}
+          {{#if bic}}BIC: {{bic}}{{/if}}
+        </div>
+        {{/if}}
+        
+        {{#if paymentTermsText}}
+        <div style="margin-top: 15px;">
+          <h4>Conditions</h4>
+          <p>{{paymentTermsText}}</p>
+        </div>
+        {{/if}}
+      </div>
+      
+      <div class="info-block">
+        {{#if notes}}
+        <h4>Notes</h4>
+        <p>{{notes}}</p>
+        {{/if}}
+        
+        {{#if penaltyText}}
+        <p style="font-size: 7pt; margin-top: 20px;">{{penaltyText}}</p>
+        {{/if}}
+      </div>
+    </div>
+    
+    <div class="footer">
+      {{companyName}} 
+      {{#if companyLegalForm}} • {{companyLegalForm}}{{/if}} 
+      {{#if companyShareCapital}} • Capital: {{companyShareCapital}} €{{/if}} 
+      {{#if companyRcsCity}} • RCS {{companyRcsCity}}{{/if}}
+      <br>Page 1 sur 1
+    </div>
+  </div>
+</body>
+</html>

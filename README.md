@@ -54,6 +54,7 @@ DATABASE_NAME=invoice_dev
 
 # JWT
 JWT_SECRET=your-secret-key-change-in-production
+JWT_REFRESH_SECRET=your-refresh-secret-key-change-in-production
 JWT_EXPIRATION=24h
 ```
 

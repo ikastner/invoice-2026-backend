@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsOptional, MaxLength, IsEmail } from 'class-validator';
+import { IsString, IsOptional, MaxLength, IsEmail, IsNumber, Min } from 'class-validator';
 
 export class UpdateCompanyDto {
   @ApiProperty({ description: 'Nom de l\'entreprise', example: 'TechSolutions SARL', required: false })
@@ -25,6 +25,24 @@ export class UpdateCompanyDto {
   @IsOptional()
   @MaxLength(20)
   vatNumber?: string;
+
+  @ApiProperty({ description: 'Forme juridique', example: 'SAS', required: false })
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  legalForm?: string;
+
+  @ApiProperty({ description: 'Capital social en euros', example: 10000, required: false })
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  shareCapital?: number;
+
+  @ApiProperty({ description: 'Ville du RCS', example: 'Paris', required: false })
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  rcsCity?: string;
 
   @ApiProperty({ description: 'Adresse', example: '123 Avenue de l\'Innovation', required: false })
   @IsString()

@@ -20,6 +20,21 @@ FROM node:24-alpine AS api
 
 WORKDIR /app
 
+# Install dependencies for Puppeteer/Chromium + Ghostscript pour PDF/A-3
+# Ghostscript inclut ses propres profils ICC dans /usr/share/ghostscript/iccprofiles/
+RUN apk add nss \
+    freetype \
+    freetype-dev \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont \
+    font-noto-emoji \
+    udev \
+    ttf-opensans \
+    ghostscript \
+    && rm -rf /var/cache/apk/*
+
+
 # Copy built application from builder stage
 COPY --from=api-builder /app/dist ./dist
 

@@ -31,7 +31,7 @@ export class ArticlesController {
   @Post()
   @ApiOperation({
     summary: 'Créer un nouvel article',
-    description: 'Crée un nouvel article dans le référentiel. L\'article est associé à un compte client (Account) et à votre entreprise.',
+    description: 'Crée un nouvel article dans le référentiel. L\'article est associé à votre entreprise.',
   })
   @ApiResponse({
     status: 201,
@@ -45,13 +45,7 @@ export class ArticlesController {
         unit: 'heure',
         vatRate: 20,
         accountingCode: '706000',
-        accountId: 'uuid',
         companyId: 'uuid',
-        account: {
-          id: 'uuid',
-          name: 'Compte Principal',
-          isDefault: true,
-        },
         createdAt: '2026-01-12T00:00:00.000Z',
         updatedAt: '2026-01-12T00:00:00.000Z',
       },
@@ -59,7 +53,7 @@ export class ArticlesController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Account non trouvé dans votre entreprise ou validation échouée',
+    description: 'Validation échouée',
   })
   @ApiResponse({
     status: 401,
@@ -73,13 +67,7 @@ export class ArticlesController {
   @Get()
   @ApiOperation({
     summary: 'Liste des articles',
-    description: 'Retourne la liste de tous les articles de votre entreprise. Filtrage optionnel par compte client (accountId) et taux TVA (vatRate), et recherche par libellé.',
-  })
-  @ApiQuery({
-    name: 'accountId',
-    description: 'ID du compte client (Account) pour filtrer',
-    required: false,
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Retourne la liste de tous les articles de votre entreprise. Filtrage optionnel par taux TVA (vatRate) et recherche par libellé.',
   })
   @ApiQuery({
     name: 'search',
@@ -107,13 +95,7 @@ export class ArticlesController {
           unit: 'heure',
           vatRate: 20,
           accountingCode: '706000',
-          accountId: 'uuid',
           companyId: 'uuid',
-          account: {
-            id: 'uuid',
-            name: 'Compte Principal',
-            isDefault: true,
-          },
           createdAt: '2026-01-12T00:00:00.000Z',
           updatedAt: '2026-01-12T00:00:00.000Z',
         },
@@ -125,14 +107,13 @@ export class ArticlesController {
     description: 'Non authentifié',
   })
   async findAll(
-    @Query('accountId') accountId: string,
     @Query('search') search: string,
     @Query('vatRate') vatRate: string,
     @Request() req,
   ) {
     const companyId = req.user.companyId;
     const vatRateNumber = vatRate ? parseFloat(vatRate) : undefined;
-    return this.articlesService.findAll(companyId, accountId, search, vatRateNumber);
+    return this.articlesService.findAll(companyId, search, vatRateNumber);
   }
 
   @Get(':id')
@@ -157,13 +138,7 @@ export class ArticlesController {
         unit: 'heure',
         vatRate: 20,
         accountingCode: '706000',
-        accountId: 'uuid',
         companyId: 'uuid',
-        account: {
-          id: 'uuid',
-          name: 'Compte Principal',
-          isDefault: true,
-        },
         createdAt: '2026-01-12T00:00:00.000Z',
         updatedAt: '2026-01-12T00:00:00.000Z',
       },
@@ -202,7 +177,7 @@ export class ArticlesController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Account non trouvé dans votre entreprise ou validation échouée',
+    description: 'Validation échouée',
   })
   @ApiResponse({
     status: 401,

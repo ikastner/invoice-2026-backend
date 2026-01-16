@@ -6,7 +6,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like } from 'typeorm';
 import { Client } from '../entities/client.entity';
-import { Account } from '../entities/account.entity';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 
@@ -15,27 +14,13 @@ export class ClientsService {
   constructor(
     @InjectRepository(Client)
     private clientRepository: Repository<Client>,
-    @InjectRepository(Account)
-    private accountRepository: Repository<Account>,
   ) {}
 
   /**
    * Créer un nouveau client
    * Isolation multi-tenant : Le client est automatiquement associé à la Company de l'utilisateur
-   * Vérifie que l'Account appartient à la Company
    */
   async create(createClientDto: CreateClientDto, companyId: string): Promise<Client> {
-    // Vérifier que l'Account appartient à la Company
-    const account = await this.accountRepository.findOne({
-      where: { id: createClientDto.accountId, companyId },
-    });
-
-    if (!account) {
-      throw new BadRequestException(
-        `Account with ID ${createClientDto.accountId} not found in your company`,
-      );
-    }
-
     const client = this.clientRepository.create({
       name: createClientDto.name,
       address: createClientDto.address,
@@ -47,7 +32,7 @@ export class ClientsService {
       phone: createClientDto.phone,
       paymentDelay: createClientDto.paymentDelay,
       paymentTerms: createClientDto.paymentTerms,
-      accountId: createClientDto.accountId,
+      paymentTermsType: createClientDto.paymentTermsType,
       companyId: companyId,
     });
 
@@ -56,35 +41,27 @@ export class ClientsService {
 
   /**
    * Liste tous les clients de la Company (isolation multi-tenant)
-   * Filtrage optionnel par accountId
    * Recherche optionnelle par nom ou SIRET
    */
   async findAll(
     companyId: string,
-    accountId?: string,
     search?: string,
   ): Promise<Client[]> {
     const where: any = { companyId };
-
-    if (accountId) {
-      where.accountId = accountId;
-    }
 
     if (search) {
       // Recherche par nom ou SIRET
       return this.clientRepository.find({
         where: [
-          { companyId, name: Like(`%${search}%`), ...(accountId && { accountId }) },
-          { companyId, siret: Like(`%${search}%`), ...(accountId && { accountId }) },
+          { companyId, name: Like(`%${search}%`) },
+          { companyId, siret: Like(`%${search}%`) },
         ],
-        relations: ['account'],
         order: { name: 'ASC' },
       });
     }
 
     return this.clientRepository.find({
       where,
-      relations: ['account'],
       order: { name: 'ASC' },
     });
   }
@@ -95,7 +72,6 @@ export class ClientsService {
   async findOne(id: string, companyId: string): Promise<Client> {
     const client = await this.clientRepository.findOne({
       where: { id, companyId },
-      relations: ['account'],
     });
 
     if (!client) {
@@ -108,7 +84,6 @@ export class ClientsService {
   /**
    * Mettre à jour un client
    * Isolation multi-tenant : Vérifie que le client appartient à la même Company
-   * Vérifie que l'Account (si modifié) appartient à la Company
    */
   async update(
     id: string,
@@ -121,19 +96,6 @@ export class ClientsService {
 
     if (!client) {
       throw new NotFoundException(`Client with ID ${id} not found in your company`);
-    }
-
-    // Si l'accountId est modifié, vérifier qu'il appartient à la Company
-    if (updateClientDto.accountId && updateClientDto.accountId !== client.accountId) {
-      const account = await this.accountRepository.findOne({
-        where: { id: updateClientDto.accountId, companyId },
-      });
-
-      if (!account) {
-        throw new BadRequestException(
-          `Account with ID ${updateClientDto.accountId} not found in your company`,
-        );
-      }
     }
 
     Object.assign(client, updateClientDto);

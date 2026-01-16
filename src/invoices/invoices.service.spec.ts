@@ -63,8 +63,6 @@ describe('InvoicesService', () => {
     phone: null,
     paymentDelay: 30,
     paymentTerms: null,
-    accountId: mockAccountId,
-    account: null,
     company: null,
     createdAt: new Date(),
     updatedAt: new Date(),

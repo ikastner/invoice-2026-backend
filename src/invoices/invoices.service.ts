@@ -9,7 +9,7 @@ import { Repository, DataSource, Like, Between, MoreThanOrEqual, LessThanOrEqual
 import { Invoice, InvoiceStatus, PaymentStatus } from '../entities/invoice.entity';
 import { InvoiceLine } from '../entities/invoice-line.entity';
 import { Account } from '../entities/account.entity';
-import { Client } from '../entities/client.entity';
+import { Client, PaymentTermsType } from '../entities/client.entity';
 import { Article } from '../entities/article.entity';
 import { InvoiceSequence } from '../entities/invoice-sequence.entity';
 import { User } from '../entities/user.entity';
@@ -19,8 +19,6 @@ import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 import { UpdatePaymentStatusDto } from './dto/update-payment-status.dto';
 import { SearchInvoicesDto } from './dto/search-invoices.dto';
 import { FacturXService } from '../factur-x/factur-x.service';
-import { EreportingService } from '../ereporting/ereporting.service';
-import { join } from 'path';
 
 @Injectable()
 export class InvoicesService {
@@ -37,8 +35,31 @@ export class InvoicesService {
     private articleRepository: Repository<Article>,
     private dataSource: DataSource,
     private facturXService: FacturXService,
-    private eReportingService: EreportingService, // Inject EreportingService
   ) {}
+
+  /**
+   * Calcule la date d'échéance en fonction du type de conditions de paiement
+   * @param issueDate Date d'émission de la facture
+   * @param paymentDelay Délai de paiement en jours
+   * @param paymentTermsType Type de calcul (jours simples ou fin de mois)
+   * @returns Date d'échéance calculée
+   */
+  private calculateDueDate(
+    issueDate: Date,
+    paymentDelay: number,
+    paymentTermsType: PaymentTermsType = PaymentTermsType.DAYS,
+  ): Date {
+    const dueDate = new Date(issueDate);
+    dueDate.setDate(dueDate.getDate() + paymentDelay);
+
+    if (paymentTermsType === PaymentTermsType.END_OF_MONTH) {
+      // Aller au dernier jour du mois calendaire
+      // setMonth(mois + 1, 0) donne le jour 0 du mois suivant = dernier jour du mois courant
+      dueDate.setMonth(dueDate.getMonth() + 1, 0);
+    }
+
+    return dueDate;
+  }
 
   /**
    * Calculer les montants d'une ligne (HT, TVA, TTC)
@@ -106,10 +127,13 @@ export class InvoicesService {
       );
     }
 
-    // Calculer la date d'échéance à partir du délai de paiement du client
+    // Calculer la date d'échéance à partir du délai et du type de conditions de paiement du client
     const issueDate = new Date(createInvoiceDto.issueDate);
-    const dueDate = new Date(issueDate);
-    dueDate.setDate(dueDate.getDate() + (client.paymentDelay || 30));
+    const dueDate = this.calculateDueDate(
+      issueDate,
+      client.paymentDelay || 30,
+      client.paymentTermsType || PaymentTermsType.DAYS,
+    );
 
     // Créer la facture
     const invoice = this.invoiceRepository.create({
@@ -318,11 +342,8 @@ export class InvoicesService {
   }> {
     const invoice = await this.findOne(id, companyId);
 
-    // Récupérer l'historique e-reporting (seulement pour factures publiées)
-    let eReportingHistory: EReportingLog[] = [];
-    if (invoice.status === InvoiceStatus.PUBLISHED) {
-      eReportingHistory = await this.eReportingService.findAllByInvoiceId(id, companyId);
-    }
+    // Nettoyage e-reporting : historique vide (module supprimé du flux Factur-X)
+    const eReportingHistory: EReportingLog[] = [];
 
     // Construire l'historique des changements de statut
     const statusHistory: Array<{
@@ -411,17 +432,17 @@ export class InvoicesService {
     updateInvoiceDto: UpdateInvoiceDto,
     companyId: string,
   ): Promise<Invoice> {
-    const invoice = await this.invoiceRepository.findOne({
+    // Vérifier d'abord que la facture existe et est en brouillon (sans charger les lignes)
+    const invoiceCheck = await this.invoiceRepository.findOne({
       where: { id, companyId },
-      relations: ['lines'],
     });
 
-    if (!invoice) {
+    if (!invoiceCheck) {
       throw new NotFoundException(`Invoice with ID ${id} not found in your company`);
     }
 
     // Vérifier que la facture est en brouillon
-    if (invoice.status !== InvoiceStatus.DRAFT) {
+    if (invoiceCheck.status !== InvoiceStatus.DRAFT) {
       throw new ForbiddenException(
         'Cannot update invoice that is not in DRAFT status',
       );
@@ -434,6 +455,15 @@ export class InvoicesService {
       const clientRepo = manager.getRepository(Client);
       const accountRepo = manager.getRepository(Account);
       const articleRepo = manager.getRepository(Article);
+
+      // Recharger l'invoice dans la transaction (sans les lignes pour éviter les problèmes de cascade)
+      const invoice = await invoiceRepo.findOne({
+        where: { id, companyId },
+      });
+
+      if (!invoice) {
+        throw new NotFoundException(`Invoice with ID ${id} not found in your company`);
+      }
 
       // Si clientId est modifié, vérifier qu'il appartient à la Company
       if (updateInvoiceDto.clientId && updateInvoiceDto.clientId !== invoice.clientId) {
@@ -448,10 +478,12 @@ export class InvoicesService {
         }
 
         invoice.clientId = updateInvoiceDto.clientId;
-        // Recalculer la date d'échéance
-        const dueDate = new Date(updateInvoiceDto.issueDate || invoice.issueDate);
-        dueDate.setDate(dueDate.getDate() + (client.paymentDelay || 30));
-        invoice.dueDate = dueDate;
+        // Recalculer la date d'échéance avec le nouveau client
+        invoice.dueDate = this.calculateDueDate(
+          new Date(updateInvoiceDto.issueDate || invoice.issueDate),
+          client.paymentDelay || 30,
+          client.paymentTermsType || PaymentTermsType.DAYS,
+        );
       }
 
       // Si accountId est modifié, vérifier qu'il appartient à la Company
@@ -475,9 +507,11 @@ export class InvoicesService {
         // Recalculer la date d'échéance si le client n'a pas changé
         const client = await clientRepo.findOne({ where: { id: invoice.clientId } });
         if (client) {
-          const dueDate = new Date(invoice.issueDate);
-          dueDate.setDate(dueDate.getDate() + (client.paymentDelay || 30));
-          invoice.dueDate = dueDate;
+          invoice.dueDate = this.calculateDueDate(
+            invoice.issueDate,
+            client.paymentDelay || 30,
+            client.paymentTermsType || PaymentTermsType.DAYS,
+          );
         }
       }
 
@@ -487,6 +521,13 @@ export class InvoicesService {
 
       // Si les lignes sont modifiées, supprimer les anciennes et créer les nouvelles
       if (updateInvoiceDto.lines) {
+        // Valider qu'il y a au moins une ligne
+        if (updateInvoiceDto.lines.length === 0) {
+          throw new BadRequestException(
+            'Invoice must have at least one line',
+          );
+        }
+
         // Supprimer les anciennes lignes
         await lineRepo.delete({ invoiceId: invoice.id });
 
@@ -494,6 +535,37 @@ export class InvoicesService {
         const lines: InvoiceLine[] = [];
         for (let i = 0; i < updateInvoiceDto.lines.length; i++) {
           const lineDto = updateInvoiceDto.lines[i];
+
+          // Valider les champs requis de la ligne
+          if (!lineDto.label || !lineDto.label.trim()) {
+            throw new BadRequestException(
+              `Line ${i + 1}: label is required`,
+            );
+          }
+
+          if (!lineDto.unit || !lineDto.unit.trim()) {
+            throw new BadRequestException(
+              `Line ${i + 1}: unit is required`,
+            );
+          }
+
+          if (lineDto.quantity === undefined || lineDto.quantity === null || lineDto.quantity <= 0) {
+            throw new BadRequestException(
+              `Line ${i + 1}: quantity must be greater than 0`,
+            );
+          }
+
+          if (lineDto.unitPriceHT === undefined || lineDto.unitPriceHT === null || lineDto.unitPriceHT < 0) {
+            throw new BadRequestException(
+              `Line ${i + 1}: unitPriceHT must be positive`,
+            );
+          }
+
+          if (lineDto.vatRate === undefined || lineDto.vatRate === null) {
+            throw new BadRequestException(
+              `Line ${i + 1}: vatRate is required`,
+            );
+          }
 
           // Si articleId est fourni, vérifier qu'il appartient à la Company
           if (lineDto.articleId) {
@@ -516,10 +588,10 @@ export class InvoicesService {
           );
 
           const line = lineRepo.create({
-            label: lineDto.label,
-            description: lineDto.description,
+            label: lineDto.label.trim(),
+            description: lineDto.description?.trim() || null,
             quantity: lineDto.quantity,
-            unit: lineDto.unit,
+            unit: lineDto.unit.trim(),
             unitPriceHT: lineDto.unitPriceHT,
             vatRate: lineDto.vatRate,
             amountHT,
@@ -542,7 +614,37 @@ export class InvoicesService {
         invoice.totalTTC = totalTTC;
       }
 
-      await invoiceRepo.save(invoice);
+      // Construire l'objet de mise à jour avec tous les champs modifiés
+      const updateData: Partial<Invoice> = {
+        totalHT: invoice.totalHT,
+        totalTVA: invoice.totalTVA,
+        totalTTC: invoice.totalTTC,
+      };
+
+      // Ajouter les champs modifiés
+      if (updateInvoiceDto.issueDate) {
+        updateData.issueDate = invoice.issueDate;
+        updateData.dueDate = invoice.dueDate;
+      }
+      if (updateInvoiceDto.accountId) {
+        updateData.accountId = invoice.accountId;
+      }
+      if (updateInvoiceDto.clientId) {
+        updateData.clientId = invoice.clientId;
+        updateData.dueDate = invoice.dueDate;
+      }
+      if (updateInvoiceDto.notes !== undefined) {
+        updateData.notes = invoice.notes;
+      }
+
+      // Utiliser queryBuilder pour mettre à jour sans déclencher la synchronisation des relations
+      // Cela évite que TypeORM essaie de synchroniser les lignes
+      const queryBuilder = invoiceRepo.createQueryBuilder()
+        .update(Invoice)
+        .set(updateData)
+        .where('id = :id', { id: invoice.id });
+      
+      await queryBuilder.execute();
 
       // Charger la facture avec ses relations
       const updatedInvoice = await invoiceRepo.findOne({
@@ -745,19 +847,6 @@ export class InvoicesService {
 
       const savedInvoice = await invoiceRepo.save(invoice);
 
-      // Simulation e-reporting : Enregistrer la déclaration dans la base de données
-      // Pour le MVP, on simule juste l'enregistrement
-      // Dans une version future, on appellerait l'API e-reporting du gouvernement
-      // Note: L'enregistrement e-reporting est fait en dehors de la transaction pour éviter
-      // de bloquer la publication en cas d'erreur (e-reporting est non-critique pour la publication)
-      try {
-        await this.eReportingService.declareInvoice(invoice);
-      } catch (error) {
-        // Logger l'erreur mais ne pas faire échouer la publication
-        // L'e-reporting est non-critique pour la publication de la facture
-        console.error(`E-reporting declaration failed for invoice ${invoice.id}:`, error);
-      }
-
       // Charger la facture avec ses relations
       return invoiceRepo.findOne({
         where: { id: savedInvoice.id },
@@ -771,7 +860,7 @@ export class InvoicesService {
    * Met à jour le statut de paiement d'une facture publiée
    * Isolation multi-tenant : Vérifie que la facture appartient à la même Company
    * Seules les factures PUBLISHED peuvent avoir un statut de paiement
-   * Déclenche automatiquement une mise à jour de l'enregistrement e-reporting
+   * Suivi de paiement simple : met à jour le statut en base
    */
   async updatePaymentStatus(
     id: string,
@@ -797,23 +886,6 @@ export class InvoicesService {
     // Mettre à jour le statut de paiement
     invoice.paymentStatus = updatePaymentStatusDto.paymentStatus;
     const savedInvoice = await this.invoiceRepository.save(invoice);
-
-    // Mettre à jour l'enregistrement e-reporting (simulation)
-    // Pour le MVP, on crée un nouvel enregistrement pour la traçabilité
-    // Dans une version future, on mettrait à jour l'enregistrement existant ou on appellerait l'API e-reporting
-    try {
-      // Charger la facture avec toutes ses relations pour e-reporting
-      const invoiceWithRelations = await this.invoiceRepository.findOne({
-        where: { id: savedInvoice.id },
-        relations: ['account', 'client', 'company', 'lines', 'lines.article'],
-      });
-      if (invoiceWithRelations) {
-        await this.eReportingService.declareInvoice(invoiceWithRelations);
-      }
-    } catch (error) {
-      // Logger l'erreur mais ne pas faire échouer la mise à jour du statut
-      console.error(`E-reporting update failed for invoice ${invoice.id}:`, error);
-    }
 
     // Retourner la facture mise à jour
     return this.invoiceRepository.findOne({

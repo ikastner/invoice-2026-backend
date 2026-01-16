@@ -108,7 +108,6 @@ describe('InvoicesService (Integration)', () => {
         city: 'Paris',
         country: 'France',
         siret: '11111111111111',
-        accountId: testAccount.id,
         paymentDelay: 30,
       },
       testCompany.id,

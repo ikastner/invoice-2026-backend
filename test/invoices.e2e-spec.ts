@@ -121,7 +121,6 @@ describe('InvoicesController (e2e)', () => {
         postalCode: '75002',
         city: 'Paris',
         country: 'France',
-        accountId: testAccount.id,
         paymentDelay: 30,
       },
       testCompany.id,

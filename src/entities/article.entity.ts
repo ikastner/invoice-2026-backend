@@ -8,7 +8,6 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Company } from './company.entity';
-import { Account } from './account.entity';
 
 export enum VatRate {
   ZERO = 0,
@@ -44,13 +43,6 @@ export class Article {
 
   @Column({ type: 'varchar', length: 50, nullable: true })
   accountingCode: string; // Code comptable (optionnel)
-
-  @Column({ type: 'uuid' })
-  accountId: string; // Relation avec Account (multi-comptes)
-
-  @ManyToOne(() => Account, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'accountId' })
-  account: Account;
 
   @Column({ type: 'uuid' })
   companyId: string; // Relation avec Company (multi-tenant)

@@ -15,6 +15,8 @@ import { LoginDto } from './dto/login.dto';
 
 @Injectable()
 export class AuthService {
+  private readonly refreshSecret: string;
+
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
@@ -22,7 +24,14 @@ export class AuthService {
     private companyRepository: Repository<Company>,
     private jwtService: JwtService,
     private configService: ConfigService,
-  ) {}
+  ) {
+    // Clé différente pour les refresh tokens
+    this.refreshSecret =
+      this.configService.get<string>('JWT_REFRESH_SECRET') || '';
+    if (!this.refreshSecret) {
+      throw new Error('JWT_REFRESH_SECRET is not set');
+    }
+  }
 
   async register(registerDto: RegisterDto) {
     // Check if user already exists
@@ -56,17 +65,27 @@ export class AuthService {
     });
     const savedUser = await this.userRepository.save(user);
 
-    // Generate JWT token
+    // Generate JWT tokens
     const payload = {
       sub: savedUser.id,
       email: savedUser.email,
       role: savedUser.role,
       companyId: savedUser.companyId,
     };
-    const token = this.jwtService.sign(payload);
+    
+    // Access token : courte durée (15 min)
+    const access_token = this.jwtService.sign(payload, { expiresIn: '15m' });
+
+    // Refresh token : longue durée (7 jours), signé avec une clé différente
+    const refresh_token = this.jwtService.sign(payload, {
+      secret: this.refreshSecret,
+      expiresIn: '7d',
+    });
 
     return {
-      access_token: token,
+      access_token,
+      refresh_token,
+      expires_in: 900, // 15 minutes en secondes
       user: {
         id: savedUser.id,
         email: savedUser.email,
@@ -108,17 +127,27 @@ export class AuthService {
     user.lastLoginAt = new Date();
     await this.userRepository.save(user);
 
-    // Generate JWT token
+    // Generate JWT tokens
     const payload = {
       sub: user.id,
       email: user.email,
       role: user.role,
       companyId: user.companyId,
     };
-    const token = this.jwtService.sign(payload);
+    
+    // Access token : courte durée (15 min)
+    const access_token = this.jwtService.sign(payload, { expiresIn: '15m' });
+
+    // Refresh token : longue durée (7 jours), signé avec une clé différente
+    const refresh_token = this.jwtService.sign(payload, {
+      secret: this.refreshSecret,
+      expiresIn: '7d',
+    });
 
     return {
-      access_token: token,
+      access_token,
+      refresh_token,
+      expires_in: 900, // 15 minutes en secondes
       user: {
         id: user.id,
         email: user.email,
@@ -128,6 +157,46 @@ export class AuthService {
         companyId: user.companyId,
       },
     };
+  }
+
+  refreshAccessToken(refreshToken: string) {
+    try {
+      // Vérifier et décoder le refresh token
+      const payload = this.jwtService.verify<{
+        sub: string;
+        email: string;
+        role: string;
+        companyId: string;
+      }>(refreshToken, {
+        secret: this.refreshSecret,
+      });
+
+      // Générer un nouveau access token
+      const newPayload = {
+        sub: payload.sub,
+        email: payload.email,
+        role: payload.role,
+        companyId: payload.companyId,
+      };
+
+      const access_token = this.jwtService.sign(newPayload, {
+        expiresIn: '15m',
+      });
+
+      // ROTATION : Générer un nouveau refresh token (l'ancien devient "invalide" car non réutilisable)
+      const new_refresh_token = this.jwtService.sign(newPayload, {
+        secret: this.refreshSecret,
+        expiresIn: '7d',
+      });
+
+      return {
+        access_token,
+        refresh_token: new_refresh_token,
+        expires_in: 900,
+      };
+    } catch {
+      throw new UnauthorizedException('Refresh token invalide ou expiré');
+    }
   }
 
   async validateUser(userId: string): Promise<User | null> {
