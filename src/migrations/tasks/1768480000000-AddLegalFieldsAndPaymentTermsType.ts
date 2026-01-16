@@ -4,47 +4,92 @@ export class AddLegalFieldsAndPaymentTermsType1768480000000 implements Migration
   name = 'AddLegalFieldsAndPaymentTermsType1768480000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Ajouter les champs pour les mentions légales dans Company
-    await queryRunner.query(`
-      ALTER TABLE "companies" 
-      ADD COLUMN IF NOT EXISTS "legalForm" VARCHAR(50) NULL,
-      ADD COLUMN IF NOT EXISTS "shareCapital" DECIMAL(12,2) NULL,
-      ADD COLUMN IF NOT EXISTS "rcsCity" VARCHAR(100) NULL
+    // Vérifier et ajouter les champs pour les mentions légales dans Company
+    // MariaDB ne supporte pas IF NOT EXISTS dans ALTER TABLE, on vérifie d'abord
+    const companiesColumns = await queryRunner.query(`
+      SELECT COLUMN_NAME 
+      FROM INFORMATION_SCHEMA.COLUMNS 
+      WHERE TABLE_SCHEMA = DATABASE() 
+      AND TABLE_NAME = 'companies' 
+      AND COLUMN_NAME IN ('legalForm', 'shareCapital', 'rcsCity')
     `);
+    
+    const existingColumns = companiesColumns.map((row: any) => row.COLUMN_NAME);
+    
+    if (!existingColumns.includes('legalForm')) {
+      await queryRunner.query(`
+        ALTER TABLE \`companies\` 
+        ADD COLUMN \`legalForm\` VARCHAR(50) NULL
+      `);
+    }
+    
+    if (!existingColumns.includes('shareCapital')) {
+      await queryRunner.query(`
+        ALTER TABLE \`companies\` 
+        ADD COLUMN \`shareCapital\` DECIMAL(12,2) NULL
+      `);
+    }
+    
+    if (!existingColumns.includes('rcsCity')) {
+      await queryRunner.query(`
+        ALTER TABLE \`companies\` 
+        ADD COLUMN \`rcsCity\` VARCHAR(100) NULL
+      `);
+    }
 
-    // Créer l'enum pour PaymentTermsType
-    await queryRunner.query(`
-      DO $$ BEGIN
-        CREATE TYPE "public"."clients_paymenttermstype_enum" AS ENUM('days', 'end_of_month');
-      EXCEPTION
-        WHEN duplicate_object THEN null;
-      END $$;
+    // Vérifier si la colonne paymentTermsType existe déjà
+    const clientsColumns = await queryRunner.query(`
+      SELECT COLUMN_NAME 
+      FROM INFORMATION_SCHEMA.COLUMNS 
+      WHERE TABLE_SCHEMA = DATABASE() 
+      AND TABLE_NAME = 'clients' 
+      AND COLUMN_NAME = 'paymentTermsType'
     `);
-
-    // Ajouter le champ paymentTermsType dans Client
-    await queryRunner.query(`
-      ALTER TABLE "clients" 
-      ADD COLUMN IF NOT EXISTS "paymentTermsType" "public"."clients_paymenttermstype_enum" NOT NULL DEFAULT 'days'
-    `);
+    
+    if (clientsColumns.length === 0) {
+      // Ajouter le champ paymentTermsType dans Client avec enum MariaDB
+      await queryRunner.query(`
+        ALTER TABLE \`clients\` 
+        ADD COLUMN \`paymentTermsType\` ENUM('days', 'end_of_month') NOT NULL DEFAULT 'days'
+      `);
+    }
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Supprimer le champ paymentTermsType de Client
-    await queryRunner.query(`
-      ALTER TABLE "clients" DROP COLUMN IF EXISTS "paymentTermsType"
+    // Vérifier et supprimer le champ paymentTermsType de Client
+    const clientsColumns = await queryRunner.query(`
+      SELECT COLUMN_NAME 
+      FROM INFORMATION_SCHEMA.COLUMNS 
+      WHERE TABLE_SCHEMA = DATABASE() 
+      AND TABLE_NAME = 'clients' 
+      AND COLUMN_NAME = 'paymentTermsType'
     `);
-
-    // Supprimer l'enum PaymentTermsType
-    await queryRunner.query(`
-      DROP TYPE IF EXISTS "public"."clients_paymenttermstype_enum"
-    `);
+    
+    if (clientsColumns.length > 0) {
+      await queryRunner.query(`
+        ALTER TABLE \`clients\` DROP COLUMN \`paymentTermsType\`
+      `);
+    }
 
     // Supprimer les champs des mentions légales de Company
-    await queryRunner.query(`
-      ALTER TABLE "companies" 
-      DROP COLUMN IF EXISTS "legalForm",
-      DROP COLUMN IF EXISTS "shareCapital",
-      DROP COLUMN IF EXISTS "rcsCity"
+    const companiesColumns = await queryRunner.query(`
+      SELECT COLUMN_NAME 
+      FROM INFORMATION_SCHEMA.COLUMNS 
+      WHERE TABLE_SCHEMA = DATABASE() 
+      AND TABLE_NAME = 'companies' 
+      AND COLUMN_NAME IN ('legalForm', 'shareCapital', 'rcsCity')
     `);
+    
+    const existingColumns = companiesColumns.map((row: any) => row.COLUMN_NAME);
+    
+    if (existingColumns.includes('legalForm')) {
+      await queryRunner.query(`ALTER TABLE \`companies\` DROP COLUMN \`legalForm\``);
+    }
+    if (existingColumns.includes('shareCapital')) {
+      await queryRunner.query(`ALTER TABLE \`companies\` DROP COLUMN \`shareCapital\``);
+    }
+    if (existingColumns.includes('rcsCity')) {
+      await queryRunner.query(`ALTER TABLE \`companies\` DROP COLUMN \`rcsCity\``);
+    }
   }
 }
