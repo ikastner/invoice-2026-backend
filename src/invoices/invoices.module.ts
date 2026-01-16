@@ -11,12 +11,14 @@ import { InvoiceSequence } from '../entities/invoice-sequence.entity';
 import { User } from '../entities/user.entity';
 import { FacturXModule } from '../factur-x/factur-x.module';
 import { EreportingModule } from '../ereporting/ereporting.module';
+import { StorageModule } from '../storage/storage.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Invoice, InvoiceLine, Account, Client, Article, InvoiceSequence, User]),
     FacturXModule,
     EreportingModule,
+    StorageModule,
   ],
   controllers: [InvoicesController],
   providers: [InvoicesService],

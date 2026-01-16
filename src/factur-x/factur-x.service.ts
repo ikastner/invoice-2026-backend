@@ -20,6 +20,7 @@ import * as path from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import { PdfGeneratorService } from './pdf-generator.service';
+import { ObjectStorageService } from '../storage/object-storage.service';
 
 const execAsync = promisify(exec);
 
@@ -56,7 +57,10 @@ const FACTURX_XML_FILENAME = 'factur-x.xml';
 export class FacturXService {
   private readonly logger = new Logger(FacturXService.name);
 
-  constructor(private readonly pdfGeneratorService: PdfGeneratorService) {}
+  constructor(
+    private readonly pdfGeneratorService: PdfGeneratorService,
+    private readonly objectStorage: ObjectStorageService,
+  ) {}
 
   /**
    * Génère un PDF Factur-X conforme (PDF/A-3 avec XML intégré)
@@ -94,34 +98,50 @@ export class FacturXService {
       // 3. Attacher le XML et déclarer les métadonnées PDF/A-3
       const enrichedPdfBuffer = await this.attachFacturXXmlToPdf(Buffer.from(pdfBuffer), xmlContent);
 
-      // 4. Sauvegarder le PDF temporaire
+      // 4. Convertir en PDF/A-3 avec Ghostscript si disponible (utilise un fichier temporaire local)
       const timestamp = Date.now();
+      let finalPdfBuffer: Buffer = enrichedPdfBuffer;
       const uploadsDir = path.join(process.cwd(), 'uploads');
       const pdfsDir = path.join(uploadsDir, 'pdfs');
-      await fs.mkdir(pdfsDir, { recursive: true });
+      
+      // Créer le répertoire temporaire si nécessaire pour Ghostscript
+      await fs.mkdir(pdfsDir, { recursive: true }).catch(() => {});
       
       const tempFileName = `invoice-${invoice.id}-${timestamp}-temp.pdf`;
       const tempFilePath = path.join(pdfsDir, tempFileName);
-      await fs.writeFile(tempFilePath, enrichedPdfBuffer);
-
-      // 5. Convertir en PDF/A-3 avec Ghostscript
-      const fileName = `invoice-${invoice.id}-${timestamp}.pdf`;
-      const filePath = path.join(pdfsDir, fileName);
+      const finalFileName = `invoice-${invoice.id}-${timestamp}.pdf`;
+      const finalFilePath = path.join(pdfsDir, finalFileName);
       
       try {
-        await this.convertToPdfA3(tempFilePath, filePath, xmlContent);
-        // Supprimer le fichier temporaire
+        // Sauvegarder temporairement pour Ghostscript
+        await fs.writeFile(tempFilePath, enrichedPdfBuffer);
+        
+        // Convertir en PDF/A-3 avec Ghostscript
+        await this.convertToPdfA3(tempFilePath, finalFilePath, xmlContent);
+        
+        // Lire le PDF/A-3 converti
+        finalPdfBuffer = await fs.readFile(finalFilePath);
+        
+        // Nettoyer les fichiers temporaires
         await fs.unlink(tempFilePath).catch(() => {});
+        await fs.unlink(finalFilePath).catch(() => {});
+        
         this.logger.log(`PDF/A-3 conforme généré avec Ghostscript`);
       } catch (gsError) {
         this.logger.warn(`Ghostscript non disponible, utilisation du PDF standard: ${gsError.message}`);
-        // Fallback: renommer le fichier temporaire
-        await fs.rename(tempFilePath, filePath);
+        // Nettoyer le fichier temporaire s'il existe
+        await fs.unlink(tempFilePath).catch(() => {});
+        await fs.unlink(finalFilePath).catch(() => {});
+        // Utiliser le PDF enrichi directement
+        finalPdfBuffer = enrichedPdfBuffer;
       }
 
-      const relativePath = `/uploads/pdfs/${fileName}`;
-      this.logger.log(`PDF Factur-X généré : ${relativePath}`);
-      return relativePath;
+      // 5. Upload vers S3
+      const s3Key = `pdfs/invoice-${invoice.id}-${timestamp}.pdf`;
+      await this.objectStorage.upload(finalPdfBuffer, s3Key, 'application/pdf');
+
+      this.logger.log(`PDF Factur-X uploadé vers S3 : ${s3Key}`);
+      return s3Key;
     } catch (error) {
       this.logger.error(`Erreur lors de la génération du PDF Factur-X : ${error.message}`, error.stack);
       throw error;
