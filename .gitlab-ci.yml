@@ -173,7 +173,7 @@ deploy-job:
     # 3. Changer les permissions DU FICHIER
     - chmod 600 ~/.ssh/id_rsa
     # 4. Utiliser ce fichier pour la connexion
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "cd ~/app && docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY} && docker compose pull api && docker compose up --force-recreate api -d"
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} "cd ~/app && docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY} && docker compose -f docker-compose.prod.yml pull api && docker compose -f docker-compose.prod.yml up --force-recreate api -d"
 
 # ===============================================
 # JOB DE MIGRATION (BASE DE DONNÉES)
@@ -191,7 +191,7 @@ migrate-job:
     VPS_USER: ${VPS_USER}
     VPS_IP: ${VPS_IP}
     DB_HOST: dbms
-    DB_NETWORK: api-network
+    DB_NETWORK: invoice-prod-network
     LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
   script:
     - apk update && apk add openssh-client
