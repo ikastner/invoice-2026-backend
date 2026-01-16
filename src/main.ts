@@ -63,41 +63,44 @@ async function bootstrap() {
     }),
   );
 
-  // Swagger configuration
-  const config = new DocumentBuilder()
-    .setTitle('Invoice-2026 API')
-    .setDescription('API pour Invoice-2026 - SaaS B2B de facturation électronique conforme Factur-X')
-    .setVersion('1.0')
-    .addTag('auth', 'Authentification')
-    .addTag('accounts', 'Gestion des comptes')
-    .addTag('users', 'Gestion des utilisateurs')
-    .addTag('companies', 'Gestion des entreprises')
-    .addTag('clients', 'Gestion des clients')
-    .addTag('articles', 'Gestion des articles')
-    .addTag('invoices', 'Gestion des factures')
-    .addTag('ereporting', 'E-reporting')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'JWT',
-        description: 'Enter JWT token',
-        in: 'header',
-      },
-      'JWT-auth',
-    )
-    .build();
+  // Swagger configuration - uniquement en développement
+  if (process.env.NODE_ENV !== 'production') {
+    const config = new DocumentBuilder()
+      .setTitle('Invoice-2026 API')
+      .setDescription('API pour Invoice-2026 - SaaS B2B de facturation électronique conforme Factur-X')
+      .setVersion('1.0')
+      .addTag('auth', 'Authentification')
+      .addTag('accounts', 'Gestion des comptes')
+      .addTag('users', 'Gestion des utilisateurs')
+      .addTag('companies', 'Gestion des entreprises')
+      .addTag('clients', 'Gestion des clients')
+      .addTag('articles', 'Gestion des articles')
+      .addTag('invoices', 'Gestion des factures')
+      .addTag('ereporting', 'E-reporting')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          name: 'JWT',
+          description: 'Enter JWT token',
+          in: 'header',
+        },
+        'JWT-auth',
+      )
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-    },
-  });
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('docs', app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
+      },
+    });
+    
+    console.log(`Swagger documentation available at: http://localhost:${process.env.PORT ?? 3000}/api/docs`);
+  }
   
   await app.listen(process.env.PORT ?? 3000);
   console.log(`Application is running on: http://localhost:${process.env.PORT ?? 3000}`);
-  console.log(`Swagger documentation available at: http://localhost:${process.env.PORT ?? 3000}/api/docs`);
 }
 bootstrap();
