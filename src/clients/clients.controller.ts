@@ -30,7 +30,7 @@ export class ClientsController {
   @Post()
   @ApiOperation({
     summary: 'Créer un nouveau client',
-    description: 'Crée un nouveau client dans le référentiel. Le client est associé à un compte client (Account) et à votre entreprise.',
+    description: 'Crée un nouveau client dans le référentiel. Le client est associé à votre entreprise.',
   })
   @ApiResponse({
     status: 201,
@@ -48,7 +48,6 @@ export class ClientsController {
         phone: '+33 1 23 45 67 89',
         paymentDelay: 30,
         paymentTerms: '30 jours net, virement bancaire',
-        accountId: 'uuid',
         companyId: 'uuid',
         createdAt: '2026-01-12T00:00:00.000Z',
         updatedAt: '2026-01-12T00:00:00.000Z',
@@ -57,7 +56,7 @@ export class ClientsController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Account non trouvé dans votre entreprise',
+    description: 'Validation échouée',
   })
   @ApiResponse({
     status: 401,
@@ -71,13 +70,7 @@ export class ClientsController {
   @Get()
   @ApiOperation({
     summary: 'Liste des clients',
-    description: 'Retourne la liste de tous les clients de votre entreprise. Filtrage optionnel par compte client (accountId) et recherche par nom ou SIRET.',
-  })
-  @ApiQuery({
-    name: 'accountId',
-    description: 'ID du compte client (Account) pour filtrer',
-    required: false,
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Retourne la liste de tous les clients de votre entreprise. Recherche optionnelle par nom ou SIRET.',
   })
   @ApiQuery({
     name: 'search',
@@ -102,13 +95,7 @@ export class ClientsController {
           phone: '+33 1 23 45 67 89',
           paymentDelay: 30,
           paymentTerms: '30 jours net',
-          accountId: 'uuid',
           companyId: 'uuid',
-          account: {
-            id: 'uuid',
-            name: 'Compte Principal',
-            isDefault: true,
-          },
           createdAt: '2026-01-12T00:00:00.000Z',
           updatedAt: '2026-01-12T00:00:00.000Z',
         },
@@ -120,12 +107,11 @@ export class ClientsController {
     description: 'Non authentifié',
   })
   async findAll(
-    @Query('accountId') accountId: string,
     @Query('search') search: string,
     @Request() req,
   ) {
     const companyId = req.user.companyId;
-    return this.clientsService.findAll(companyId, accountId, search);
+    return this.clientsService.findAll(companyId, search);
   }
 
   @Get(':id')
@@ -154,13 +140,7 @@ export class ClientsController {
         phone: '+33 1 23 45 67 89',
         paymentDelay: 30,
         paymentTerms: '30 jours net',
-        accountId: 'uuid',
         companyId: 'uuid',
-        account: {
-          id: 'uuid',
-          name: 'Compte Principal',
-          isDefault: true,
-        },
         createdAt: '2026-01-12T00:00:00.000Z',
         updatedAt: '2026-01-12T00:00:00.000Z',
       },
@@ -199,7 +179,7 @@ export class ClientsController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Account non trouvé dans votre entreprise',
+    description: 'Validation échouée',
   })
   @ApiResponse({
     status: 401,

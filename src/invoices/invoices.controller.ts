@@ -31,14 +31,20 @@ import { InvoiceDetailResponseDto } from './dto/invoice-detail-response.dto';
 import { InvoiceStatus } from '../entities/invoice.entity';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { UseGuards } from '@nestjs/common';
+import { UseGuards, Logger } from '@nestjs/common';
 import { UserRole } from '../entities/user.entity';
+import { ObjectStorageService } from '../storage/object-storage.service';
 
 @ApiTags('invoices')
 @ApiBearerAuth('JWT-auth')
 @Controller('invoices')
 export class InvoicesController {
-  constructor(private readonly invoicesService: InvoicesService) {}
+  private readonly logger = new Logger(InvoicesController.name);
+
+  constructor(
+    private readonly invoicesService: InvoicesService,
+    private readonly objectStorage: ObjectStorageService,
+  ) {}
 
   @Post()
   @ApiOperation({
@@ -507,22 +513,39 @@ export class InvoicesController {
       throw new NotFoundException('PDF not available for this invoice. The invoice may not be published yet.');
     }
 
-    const fs = await import('fs/promises');
-    const path = await import('path');
-    const filePath = path.join(process.cwd(), invoice.pdfPath);
-
     try {
-      await fs.access(filePath);
-    } catch (error) {
-      throw new NotFoundException('PDF file not found on disk');
-    }
+      // pdfPath contient maintenant la clé S3 (ex: "pdfs/invoice-123.pdf")
+      // Pour la compatibilité avec les anciens PDFs stockés localement, on vérifie le format
+      let fileStream: NodeJS.ReadableStream;
+      
+      if (invoice.pdfPath.startsWith('/uploads/')) {
+        // Ancien format: chemin local (pour rétrocompatibilité pendant la migration)
+        this.logger.warn(`Tentative de téléchargement depuis le système de fichiers local: ${invoice.pdfPath}`);
+        const fs = await import('fs/promises');
+        const path = await import('path');
+        const filePath = path.join(process.cwd(), invoice.pdfPath);
+        
+        try {
+          await fs.access(filePath);
+        } catch (error) {
+          throw new NotFoundException('PDF file not found on disk');
+        }
+        
+        const { createReadStream } = await import('fs');
+        fileStream = createReadStream(filePath);
+      } else {
+        // Nouveau format: clé S3
+        fileStream = await this.objectStorage.download(invoice.pdfPath);
+      }
 
-    const fileName = `facture-${invoice.number || invoice.id}.pdf`;
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    
-    const { createReadStream } = await import('fs');
-    const fileStream = createReadStream(filePath);
-    fileStream.pipe(res);
+      const fileName = `facture-${invoice.number || invoice.id}.pdf`;
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      
+      fileStream.pipe(res);
+    } catch (error) {
+      this.logger.error(`Erreur lors du téléchargement du PDF: ${error.message}`, error.stack);
+      throw new NotFoundException('PDF file not found in storage');
+    }
   }
 }

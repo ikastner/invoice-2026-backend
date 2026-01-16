@@ -26,16 +26,23 @@ async function bootstrap() {
   app.enableCors({
     origin: (origin, callback) => {
       const allowedOrigins = [
-        'http://localhost:4200', // Dev
+        'http://localhost:4200', // Dev frontend
+        'http://localhost:3000', // Swagger UI
         'https://groupe05.glassworks-playground.fr', // Production
         process.env.FRONTEND_URL,
       ].filter(Boolean); // Remove undefined values
       
       // Allow requests with no origin (like mobile apps or curl requests)
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
+      // In development, allow all origins for Swagger UI
+      if (process.env.NODE_ENV === 'production') {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error('Not allowed by CORS'));
+        }
       } else {
-        callback(new Error('Not allowed by CORS'));
+        // In development, allow all origins (including Swagger UI)
+        callback(null, true);
       }
     },
     credentials: true,

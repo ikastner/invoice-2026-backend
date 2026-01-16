@@ -54,7 +54,18 @@ DATABASE_NAME=invoice_dev
 
 # JWT
 JWT_SECRET=your-secret-key-change-in-production
+JWT_REFRESH_SECRET=your-refresh-secret-key-change-in-production
 JWT_EXPIRATION=24h
+
+# Storage S3 (Scaleway Object Storage)
+AWS_ACCESS_KEY_ID=SCWH**************
+AWS_SECRET_ACCESS_KEY=01d********************
+STORAGE_REGION=fr-par
+STORAGE_ENDPOINT=https://s3.fr-par.scw.cloud
+STORAGE_BUCKET=GROUPE05-invoice-2026-pdfs
+
+# Important: Créer le bucket avant de démarrer l'application
+# npm run storage:create-bucket
 ```
 
 ### 5. Lancer l'application
@@ -104,6 +115,9 @@ npm run format                 # Formatter
 npm run migration:generate     # Générer une migration
 npm run migration:run          # Exécuter les migrations
 npm run migration:revert       # Revenir en arrière
+
+# Storage
+npm run storage:create-bucket  # Créer le bucket S3 Scaleway (nécessite les credentials dans .env)
 ```
 
 ## Database

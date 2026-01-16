@@ -8,7 +8,11 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Company } from './company.entity';
-import { Account } from './account.entity';
+
+export enum PaymentTermsType {
+  DAYS = 'days', // X jours à partir de la date de facture
+  END_OF_MONTH = 'end_of_month', // X jours fin de mois
+}
 
 @Entity('clients')
 export class Client {
@@ -45,12 +49,12 @@ export class Client {
   @Column({ type: 'varchar', length: 255, nullable: true })
   paymentTerms: string; // Modalités de paiement (ex: "30 jours net", "Virement bancaire")
 
-  @Column({ type: 'uuid' })
-  accountId: string; // Relation avec Account (multi-comptes)
-
-  @ManyToOne(() => Account, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'accountId' })
-  account: Account;
+  @Column({
+    type: 'enum',
+    enum: PaymentTermsType,
+    default: PaymentTermsType.DAYS,
+  })
+  paymentTermsType: PaymentTermsType; // Type de calcul d'échéance (jours simples ou fin de mois)
 
   @Column({ type: 'uuid' })
   companyId: string; // Relation avec Company (multi-tenant)

@@ -68,12 +68,4 @@ export class CreateArticleDto {
   @IsString()
   @IsOptional()
   accountingCode?: string;
-
-  @ApiProperty({
-    description: 'ID du compte client (Account)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsString()
-  @IsNotEmpty()
-  accountId: string;
 }

@@ -32,6 +32,15 @@ export class Company {
   @Column({ type: 'varchar', length: 20, nullable: true })
   vatNumber: string; // Numéro de TVA intracommunautaire (ex: FR12345678901)
 
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  legalForm: string; // Forme juridique (SAS, SARL, EURL, SA, etc.)
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true })
+  shareCapital: number; // Capital social en euros
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  rcsCity: string; // Ville du RCS (ex: "Paris", "Lyon")
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   address: string;
 
